@@ -21,6 +21,7 @@ const params = new URLSearchParams(window.location.search);
 const baseSeed = seedFromQuery(window.location.search);
 
 let state = null;
+let runCount = 0;   // every run this session, counted beside its time
 
 function loadBest() {
   try {
@@ -39,6 +40,7 @@ function saveBest(level) {
 }
 
 function newRun(level, seed, phase = "playing") {
+  runCount += 1;
   const spec = levelSpec(level);
   const maze = generateMaze(spec.cols, spec.rows, seed, spec.braid);
   const layout = layoutRun(maze, seed, spec.seals, spec.wisps);
@@ -82,6 +84,7 @@ function newRun(level, seed, phase = "playing") {
     aimAngle: -0.5,
     time: 0,
     steps: 0,
+    runs: runCount,
     catches: 0,
     pings: 0,
     ping: 0,
@@ -217,6 +220,19 @@ function movePlayer(dt, direction, sprinting) {
     if (player.stepDistance > 0.52) {
       player.stepDistance = 0;
       sound.step(wantSprint);
+      // Dust kicks up off the parchment with every counted step.
+      const { tile, ox, oy } = boardGeometry(state.maze);
+      for (let i = 0; i < 3; i++) {
+        state.particles.push({
+          x: ox + player.x * tile + (Math.random() - 0.5) * tile * 0.4,
+          y: oy + (player.y + 0.32) * tile,
+          vx: (Math.random() - 0.5) * 26 - direction.x * 18,
+          vy: -12 - Math.random() * 22,
+          life: 0.45 + Math.random() * 0.3,
+          size: 1.6 + Math.random() * 2.2,
+          color: "#e8d5a8",
+        });
+      }
     }
     const cell = Math.floor(player.y) * state.maze.cols + Math.floor(player.x);
     if (cell !== player.lastCell) {
@@ -312,6 +328,9 @@ function checkPickups(now) {
       sound.seal(gathered - 1);
       if (gathered === state.seals.length) {
         state.gateOpen = true;
+        // The chains fall wherever the gate stands: a mint burst at
+        // the exit answers the brass burst at the last seal.
+        burst(state.exit[0] + 0.5, state.exit[1] + 0.5, "#7bf1d3", 46);
         sound.gateOpen();
         say("Every seal gathered — the exit gate stands open!", 3.4);
       } else {

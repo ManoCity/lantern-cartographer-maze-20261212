@@ -44,11 +44,21 @@ export function applyShot(state, mode) {
     return;
   }
   if (mode === "cover") {
-    // Mid-run: two seals gathered, map half inked, wisps in view.
+    // Mid-run: two seals gathered, map half inked, and the chained
+    // exit gate in view so its beacon reads on the cover.
     for (const seal of state.seals.slice(0, 2)) routeTo(state, seal.x, seal.y);
-    const midX = Math.floor(state.maze.cols * 0.62);
-    const midY = Math.floor(state.maze.rows * 0.55);
-    routeTo(state, midX, midY);
+    const towardExit = findPath(
+      state.maze,
+      Math.floor(state.player.x),
+      Math.floor(state.player.y),
+      state.exit[0],
+      state.exit[1],
+    );
+    if (towardExit && towardExit.length > 7) {
+      walkAlong(state, towardExit.slice(0, towardExit.length - 4));
+    } else {
+      routeTo(state, Math.floor(state.maze.cols * 0.62), Math.floor(state.maze.rows * 0.55));
+    }
     // Chalk crosses the player dropped at junctions on the way: pick
     // walked floor cells a quarter and a half along the inked map.
     const walked = [...state.visited].filter((i) => state.maze.grid[i] === 0);
@@ -74,7 +84,36 @@ export function applyShot(state, mode) {
     );
     if (nearExit && nearExit.length > 6) walkAlong(state, nearExit.slice(0, nearExit.length - 5));
     state.time = 121.3;
+    state.runs = 2;
     state.message = "The gate stands open — run!";
+    state.messageUntil = performance.now() / 1000 + 999;
+    return;
+  }
+  if (mode === "deep3") {
+    // The Clockwork Deep: three of four seals in hand, violet stone,
+    // wisps patrolling the inked corridors, one chain left.
+    for (const seal of state.seals.slice(0, 3)) routeTo(state, seal.x, seal.y);
+    const last = state.seals[state.seals.length - 1];
+    if (last) {
+      const towardLast = findPath(
+        state.maze,
+        Math.floor(state.player.x),
+        Math.floor(state.player.y),
+        last.x,
+        last.y,
+      );
+      if (towardLast && towardLast.length > 8) {
+        walkAlong(state, towardLast.slice(0, towardLast.length - 5));
+      }
+    }
+    const walked = [...state.visited].filter((i) => state.maze.grid[i] === 0);
+    for (const fraction of [0.3, 0.55, 0.8]) {
+      const cell = walked[Math.floor(walked.length * fraction)];
+      if (cell !== undefined) state.chalk.add(cell);
+    }
+    state.time = 168.4;
+    state.runs = 3;
+    state.message = "One seal left in the clockwork dark";
     state.messageUntil = performance.now() / 1000 + 999;
     return;
   }

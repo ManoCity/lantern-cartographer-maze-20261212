@@ -1,7 +1,7 @@
 // All drawing: the inked maze, the lantern light, the filling map,
 // and the counted run (time, steps, seals) around it.
 
-import { BOARD, HUD, PALETTE, PANEL, PLAYER, VIEW } from "./config.js";
+import { BOARD, HUD, PALETTE, PANEL, PLAYER, VIEW, themeFor } from "./config.js";
 import { cellHash } from "./random.js";
 import { WALL } from "./maze.js";
 
@@ -44,9 +44,10 @@ function label(ctx, text, x, y, size, color, align = "left", weight = 700) {
   ctx.fillText(text, x, y);
 }
 
-function drawBackdrop(ctx, now) {
+function drawBackdrop(ctx, state, now) {
+  const theme = themeFor(state.level);
   const grad = ctx.createLinearGradient(0, 0, 0, VIEW.height);
-  grad.addColorStop(0, "#0d1330");
+  grad.addColorStop(0, theme.backdrop);
   grad.addColorStop(0.55, PALETTE.ink);
   grad.addColorStop(1, "#070a1c");
   ctx.fillStyle = grad;
@@ -70,10 +71,11 @@ function drawHud(ctx, state) {
     ["STEPS", String(state.steps)],
     ["SEALS", `${state.seals.filter((s) => s.taken).length} / ${state.seals.length}`],
     ["MAP INKED", `${Math.round(state.explored * 100)}%`],
+    ["RUN", String(state.runs || 1)],
     ["SCORE", String(state.score)],
   ];
   stats.forEach(([name, value], i) => {
-    const x = 470 + i * 158;
+    const x = 448 + i * 134;
     label(ctx, name, x, HUD.y + 20, 12, PALETTE.muted, "center");
     label(ctx, value, x, HUD.y + 44, 25, PALETTE.text, "center");
   });
@@ -101,6 +103,7 @@ function cellLight(state, cx, cy) {
 
 function drawMaze(ctx, state, now) {
   const { maze } = state;
+  const theme = themeFor(state.level);
   const { tile, ox, oy } = boardGeometry(maze);
   panelBox(ctx, BOARD.x - 6, BOARD.y - 6, BOARD.width + 12, BOARD.height + 12);
   ctx.save();
@@ -116,7 +119,7 @@ function drawMaze(ctx, state, now) {
       const visited = state.visited.has(index);
       if (maze.grid[index] === WALL) {
         const shade = 0.45 + 0.55 * light;
-        ctx.fillStyle = visited || light > 0.05 ? mix(PALETTE.wallFace, PALETTE.wallTop, shade) : "#1a2148";
+        ctx.fillStyle = visited || light > 0.05 ? mix(theme.wallFace, theme.wallTop, shade) : theme.darkFloor;
         ctx.fillRect(px, py, tile + 0.5, tile + 0.5);
         ctx.fillStyle = `rgba(140, 160, 255, ${0.10 + 0.30 * light})`;
         ctx.fillRect(px, py, tile, Math.max(2, tile * 0.16));
@@ -135,17 +138,17 @@ function drawMaze(ctx, state, now) {
         ctx.lineTo(px + tile * (y % 2 ? 0.72 : 0.28), py + tile * 0.82);
         ctx.stroke();
         if (cellHash(x, y, 3) > 0.72) {
-          ctx.fillStyle = `rgba(46, 196, 182, ${0.10 + 0.22 * light})`;
+          ctx.fillStyle = `rgba(${theme.moss}, ${0.10 + 0.22 * light})`;
           ctx.beginPath();
           ctx.arc(px + tile * (0.25 + cellHash(x, y, 5) * 0.5), py + tile * 0.72, tile * 0.13, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        // Uninked corridors stay dim blue; walked ones become parchment.
-        const base = visited ? ((x + y) % 2 ? PALETTE.floorA : PALETTE.floorB) : "#232c5c";
-        ctx.fillStyle = visited ? mix(base, "#fff3cf", light * 0.45) : mix(base, "#3a478c", light * 0.8);
+        // Uninked corridors stay dim stone; walked ones become parchment.
+        const base = visited ? ((x + y) % 2 ? theme.floorA : theme.floorB) : theme.darkFloor;
+        ctx.fillStyle = visited ? mix(base, "#fff3cf", light * 0.45) : mix(base, theme.darkFloorLit, light * 0.8);
         ctx.fillRect(px, py, tile + 0.5, tile + 0.5);
-        ctx.strokeStyle = visited ? PALETTE.floorLine : "rgba(120, 140, 230, 0.16)";
+        ctx.strokeStyle = visited ? theme.floorLine : "rgba(120, 140, 230, 0.16)";
         ctx.lineWidth = 1;
         ctx.strokeRect(px + 0.5, py + 0.5, tile - 1, tile - 1);
         if (visited && cellHash(x, y, 9) > 0.8) {
@@ -234,6 +237,26 @@ function drawExit(ctx, state, tile, ox, oy, now) {
   glow.addColorStop(1, "rgba(123, 241, 211, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(px - tile, py - tile, tile * 3, tile * 3);
+  // A pillar of light rises from the gate so the way out is findable
+  // at a glance across the whole board: chained and amber while the
+  // seals are missing, tall and mint once the gate stands open.
+  const pillarH = tile * (state.gateOpen ? 4.6 : 2.6);
+  const pillar = ctx.createLinearGradient(0, py + tile - pillarH, 0, py + tile);
+  const pillarRgb = state.gateOpen ? "123, 241, 211" : "255, 205, 110";
+  pillar.addColorStop(0, `rgba(${pillarRgb}, 0)`);
+  pillar.addColorStop(1, `rgba(${pillarRgb}, ${state.gateOpen ? 0.42 + 0.18 * pulse : 0.30})`);
+  ctx.fillStyle = pillar;
+  const pillarW = tile * (state.gateOpen ? 0.72 : 0.5);
+  ctx.fillRect(px + tile / 2 - pillarW / 2, py + tile - pillarH, pillarW, pillarH);
+  // Rings breathe outward from the threshold.
+  for (let i = 0; i < 2; i++) {
+    const phase = (now * 0.55 + i * 0.5) % 1;
+    ctx.strokeStyle = `rgba(${pillarRgb}, ${0.55 * (1 - phase)})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(px + tile / 2, py + tile * 0.82, tile * (0.4 + phase * 1.15), tile * (0.16 + phase * 0.42), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // Stone arch with a door of light.
   ctx.fillStyle = "#4a3a18";
   ctx.fillRect(px + tile * 0.08, py + tile * 0.05, tile * 0.84, tile * 0.95);
@@ -249,6 +272,7 @@ function drawExit(ctx, state, tile, ox, oy, now) {
   ctx.lineWidth = Math.max(2, tile * 0.07);
   ctx.stroke();
   if (!state.gateOpen) {
+    // Chains crossed over the door until every seal is gathered.
     ctx.strokeStyle = "#2b2110";
     ctx.lineWidth = Math.max(2.5, tile * 0.1);
     ctx.beginPath();
@@ -257,11 +281,21 @@ function drawExit(ctx, state, tile, ox, oy, now) {
     ctx.moveTo(px + tile * 0.82, py + tile * 0.42);
     ctx.lineTo(px + tile * 0.18, py + tile * 0.72);
     ctx.stroke();
-    const remaining = state.seals.filter((s) => !s.taken).length;
-    label(ctx, `🔒 ${remaining}`, px + tile / 2, py - tile * 0.28, Math.max(13, tile * 0.5), PALETTE.brassBright, "center");
-  } else {
-    label(ctx, "EXIT", px + tile / 2, py - tile * 0.3, Math.max(13, tile * 0.52), PALETTE.exitGlow, "center");
   }
+  // The EXIT sign rides above the arch on a dark pill, chained count
+  // included, so it reads even shrunk to a thumbnail.
+  const remaining = state.seals.filter((s) => !s.taken).length;
+  const sign = state.gateOpen ? "EXIT" : `EXIT 🔒 ${remaining}`;
+  const signSize = Math.max(14, tile * 0.52);
+  ctx.font = `700 ${signSize}px Georgia, 'Times New Roman', serif`;
+  const signW = ctx.measureText(sign).width + 18;
+  rounded(ctx, px + tile / 2 - signW / 2, py - tile * 0.72, signW, signSize + 10, (signSize + 10) / 2);
+  ctx.fillStyle = "rgba(11, 16, 38, 0.88)";
+  ctx.fill();
+  ctx.strokeStyle = state.gateOpen ? PALETTE.exitGlow : PALETTE.brass;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  label(ctx, sign, px + tile / 2, py - tile * 0.72 + (signSize + 10) / 2 + 1, signSize, state.gateOpen ? PALETTE.exitGlow : PALETTE.brassBright, "center");
 }
 
 function drawSeal(ctx, seal, tile, ox, oy, now) {
@@ -370,6 +404,12 @@ function drawPlayer(ctx, state, tile, ox, oy, now) {
   const bob = player.moving ? Math.abs(Math.sin(player.stepPhase)) * tile * 0.07 : Math.sin(now * 2) * tile * 0.02;
   const cy = oy + player.y * tile - bob;
   const r = tile * 0.36;
+  // A brass ring under the cartographer, so the eye finds her first.
+  ctx.strokeStyle = `rgba(255, 217, 122, ${0.55 + 0.3 * Math.sin(now * 4)})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, oy + player.y * tile + r * 0.85, r * 1.25, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
   ctx.beginPath();
   ctx.ellipse(cx, oy + player.y * tile + r * 0.85, r * 0.85, r * 0.32, 0, 0, Math.PI * 2);
@@ -508,14 +548,15 @@ function drawPanel(ctx, state, now) {
     ["Wisps touched", `${state.catches}  (+10s each)`],
     ["Chalk marks", String(state.chalk.size)],
     ["Par time", formatTime(state.spec.par)],
+    ["Runs counted", String(state.runs || 1)],
     ["Best depth", state.best ? `Depth ${state.best}` : "—"],
   ];
   for (const [name, value] of rows) {
     label(ctx, name, x, y, 14, PALETTE.muted, "left", 400);
     label(ctx, value, PANEL.x + PANEL.width - 20, y, 14, PALETTE.text, "right");
-    y += 24;
+    y += 22;
   }
-  y += 6;
+  y += 4;
   label(ctx, "WASD walk · mouse aims lantern", x, y, 13, PALETTE.muted, "left", 400);
   label(ctx, "Click corridor to path-walk · Shift sprint", x, y + 20, 13, PALETTE.muted, "left", 400);
   label(ctx, "C chalk · Space ping · P pause · R restart", x, y + 40, 13, PALETTE.muted, "left", 400);
@@ -542,7 +583,7 @@ function drawMinimap(ctx, state, now) {
     for (let x = 0; x < maze.cols; x++) {
       const index = y * maze.cols + x;
       if (!state.visited.has(index)) continue;
-      ctx.fillStyle = maze.grid[index] === WALL ? "#5a4632" : "#f7ecc8";
+      ctx.fillStyle = maze.grid[index] === WALL ? themeFor(state.level).mapWall : "#f7ecc8";
       ctx.fillRect(ox + x * tile, oy + y * tile, tile + 0.4, tile + 0.4);
     }
   }
@@ -565,6 +606,20 @@ function drawMinimap(ctx, state, now) {
     const ey = oy + (state.exit[1] + 0.5) * tile;
     ctx.fillRect(ex - tile * 0.45, ey - tile * 0.45, tile * 0.9, tile * 0.9);
     label(ctx, "EXIT", ex, ey - tile * 0.95, 11, "#0d5c4b", "center");
+  }
+  // Wisps show on the map only where ink already covers them: the
+  // chart warns you about the dark you have actually charted.
+  for (const wisp of state.wisps) {
+    const wx = Math.floor(wisp.x);
+    const wy = Math.floor(wisp.y);
+    if (!state.visited.has(wy * maze.cols + wx)) continue;
+    ctx.fillStyle = "#3d9bd6";
+    ctx.beginPath();
+    ctx.arc(ox + wisp.x * tile, oy + wisp.y * tile, Math.max(3, tile * 0.38), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#dff4ff";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
   }
   const px = ox + state.player.x * tile;
   const py = oy + state.player.y * tile;
@@ -707,7 +762,7 @@ function mix(hexA, hexB, t) {
 }
 
 export function render(ctx, state, now) {
-  drawBackdrop(ctx, now);
+  drawBackdrop(ctx, state, now);
   drawHud(ctx, state);
   drawMaze(ctx, state, now);
   drawPanel(ctx, state, now);

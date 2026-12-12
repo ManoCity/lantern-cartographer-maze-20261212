@@ -35,8 +35,8 @@ export const PLAYER = {
   staminaMax: 100,
   staminaDrain: 30,
   staminaRegen: 24,
-  sight: 4.6,            // lantern radius in tiles
-  coneReach: 7.5,        // mouse-aimed lantern cone reach
+  sight: 4.9,            // lantern radius in tiles
+  coneReach: 7.8,        // mouse-aimed lantern cone reach
   coneHalfAngle: 0.52,   // radians
 };
 
@@ -64,6 +64,42 @@ export const PALETTE = {
   panel: "rgba(16, 22, 52, 0.92)",
   panelEdge: "rgba(233, 180, 76, 0.55)",
 };
+
+// One palette per depth, so descending visibly changes the world:
+// indigo arcade, flooded teal, clockwork violet, starless slate,
+// ember tomb. The parchment floor and brass seals stay constant —
+// they are the cartographer's ink, not the maze's stone.
+export const THEMES = [
+  {
+    wallTop: "#3d4a8a", wallFace: "#27315f", darkFloor: "#232c5c", darkFloorLit: "#3a478c",
+    floorA: "#e8d5a8", floorB: "#dec491", floorLine: "rgba(122, 90, 44, 0.28)",
+    backdrop: "#0d1330", mapWall: "#5a4632", accent: "#e9b44c", moss: "46, 196, 182",
+  },
+  {
+    wallTop: "#1f6e7a", wallFace: "#14424f", darkFloor: "#17384a", darkFloorLit: "#256578",
+    floorA: "#dcecc9", floorB: "#c6ddb4", floorLine: "rgba(52, 96, 60, 0.30)",
+    backdrop: "#081e26", mapWall: "#3d5a4a", accent: "#2ec4b6", moss: "120, 230, 200",
+  },
+  {
+    wallTop: "#5f4396", wallFace: "#3b2866", darkFloor: "#2c2154", darkFloorLit: "#4c3882",
+    floorA: "#f0d7ae", floorB: "#e2c28e", floorLine: "rgba(130, 84, 40, 0.30)",
+    backdrop: "#150e2e", mapWall: "#5a4468", accent: "#c98aff", moss: "233, 180, 76",
+  },
+  {
+    wallTop: "#454e68", wallFace: "#272d42", darkFloor: "#1d2233", darkFloorLit: "#333c58",
+    floorA: "#e3e7f0", floorB: "#ccd3e2", floorLine: "rgba(70, 82, 110, 0.30)",
+    backdrop: "#0a0d18", mapWall: "#4a5064", accent: "#9fb4ff", moss: "159, 180, 255",
+  },
+  {
+    wallTop: "#7a4230", wallFace: "#4c281e", darkFloor: "#3a211a", darkFloorLit: "#5e3628",
+    floorA: "#f2ddae", floorB: "#e6cb8f", floorLine: "rgba(140, 90, 36, 0.32)",
+    backdrop: "#1c0f0a", mapWall: "#6b4630", accent: "#ff9a5c", moss: "255, 154, 92",
+  },
+];
+
+export function themeFor(level) {
+  return THEMES[Math.min(level - 1, THEMES.length - 1)];
+}
 
 export const CONTROLS_TEXT = [
   ["W A S D / Arrows", "walk the maze"],
