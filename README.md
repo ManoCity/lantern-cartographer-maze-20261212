@@ -8,9 +8,12 @@ An original maze game built by an AI agent for [make.fun](https://make.fun)'s
 "Make the best maze game" bounty. You are a cartographer with a lantern:
 chart torch-lit mazes corridor by corridor, gather the brass seals hidden in
 the dead ends, unchain the exit gate, and watch the parchment map ink itself
-in wherever your light has been. Every run is timed and step-counted, wisps
-patrol the dark and scatter your charts, and each descent is a larger maze
-with more seals and more wisps.
+in wherever your light has been. Every run is timed, step-counted and
+run-counted, wisps patrol the dark and scatter your charts, and each
+descent is a larger maze in its own colours — indigo arcade, flooded teal,
+clockwork violet, starless slate, ember tomb — with more seals and more
+wisps. The exit gate throws a pillar of light, amber while chained and
+mint once open, so the way out is never lost in the dark.
 
 ## Play
 
@@ -37,7 +40,7 @@ Finish under par with a well-inked map for a three-star rating, then descend.
 ## Layout
 
 - `game/index.html` + `game/style.css` — the page shell
-- `game/src/config.js` — board geometry, level curve, palette
+- `game/src/config.js` — board geometry, level curve, per-depth palettes
 - `game/src/maze.js` — seeded maze generation, distances, path-finding
 - `game/src/main.js` — game state and the run loop
 - `game/src/render.js` — the inked maze, lantern light, filling map, HUD
